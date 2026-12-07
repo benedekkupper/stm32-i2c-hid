@@ -1,7 +1,6 @@
 target_sources(${PROJECT_NAME} PRIVATE
     hid/demo_app.cpp
     i2c_hid_config.cpp
-    st/hal_i2c_slave.cpp
     cortex_m0_atomic.cpp
     newlib_diet.cpp
 )

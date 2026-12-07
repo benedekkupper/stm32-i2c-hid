@@ -39,6 +39,7 @@ target_include_directories(${PROJECT_NAME} PRIVATE
 target_link_libraries(${PROJECT_NAME} PRIVATE
     stm32cubemx
     c2usb
+    c2usb-i2c-stm32
 )
 
 add_custom_command(OUTPUT ${PROJECT_NAME}.hex

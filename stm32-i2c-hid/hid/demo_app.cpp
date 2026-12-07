@@ -16,87 +16,81 @@ using namespace hid;
 
 demo_app& demo_app::instance()
 {
-    using namespace hid::rdf;
-    using namespace hid::page;
-    // clang-format off
-    static constexpr auto report_descriptor = descriptor(
-        // first application: standard keyboard
-        hid::app::keyboard::app_report_descriptor<report_ids::KEYBOARD>(),
-
-        // second application: standard mouse
-        hid::app::mouse::app_report_descriptor<report_ids::MOUSE>(),
-
-        // third application: raw data
-        usage_extended(custom_page::APPLICATION),
-        collection::application(
-            hid::app::opaque::report_descriptor<raw_in_report>(custom_page::IN_DATA),
-
-            hid::app::opaque::report_descriptor<raw_out_report>(custom_page::OUT_DATA)
-        )
-    );
-    // clang-format on
-    static constexpr hid::report_protocol rp(report_descriptor);
-
-    static demo_app app(rp);
+    static demo_app app;
     return app;
 }
 
-void demo_app::start([[maybe_unused]] protocol prot)
+hid::session& demo_app::start(const hid::session::params& params)
 {
-    receive_report(&_raw_out_buffer);
+    return session_.emplace(params);
 }
 
-void demo_app::stop() {}
+void demo_app::stop([[maybe_unused]] hid::session& sess)
+{
+    session_.reset();
+}
 
 void demo_app::button_state_change(bool pressed)
 {
-    _keys_buffer.set_key_state(page::keyboard_keypad::KEYBOARD_CAPS_LOCK, pressed);
-
-    if (send_report(&_keys_buffer) != result::OK)
+    if (!session_)
     {
-        // TODO deal with BUSY scenario
+        return;
+    }
+    session_->keys_buffer_.set_key_state(page::keyboard_keypad::KEYBOARD_CAPS_LOCK, pressed);
+
+    if (session_->send_report(&session_->keys_buffer_) != c2usb::result::ok)
+    {
+        // TODO: the previous report is still pending, track the key state changes
+        // and send the latest state from send_report_callback()
     }
 }
 
-void demo_app::set_report([[maybe_unused]] report::type type, const std::span<const uint8_t>& data)
+demo_app::session::session(const hid::session::params& params) : hid::session(params)
 {
-    // only output reports provided
-    assert(type == report::type::OUTPUT);
-
-    // data[0] is the report ID only if report IDs are used
-    if (data[0] == kb_leds_report::ID)
-    {
-        auto* out_report = reinterpret_cast<const kb_leds_report*>(data.data());
-
-        // use num_lock and caps_lock flag
-        set_led(out_report->leds.test(page::leds::CAPS_LOCK));
-    }
-    else // if (data[0] == _raw_out_buffer.id())
-    {
-        // TODO: deal with custom data
-    }
-
-    receive_report(&_raw_out_buffer);
+    receive_report(&out_buffer_);
 }
 
-void demo_app::get_report(report::selector select,
-                          [[maybe_unused]] const std::span<uint8_t>& buffer)
+demo_app::session::~session()
 {
-    if (select == _keys_buffer.selector())
+    set_led(false);
+}
+
+void demo_app::session::set_report(report::type type, const std::span<const uint8_t>& data)
+{
+    // only OUTPUT reports are defined, data[0] is the report ID
+    if ((type == report::type::OUTPUT) and !data.empty())
     {
-        send_report(&_keys_buffer);
+        if ((data[0] == kb_leds_report::ID) and (data.size() == sizeof(kb_leds_report)))
+        {
+            const auto* out_report = reinterpret_cast<const kb_leds_report*>(data.data());
+
+            // use num_lock and caps_lock flag
+            set_led(out_report->leds.test(page::leds::CAPS_LOCK));
+        }
+        else if (data[0] == raw_out_report::ID)
+        {
+            // TODO: deal with custom data
+        }
     }
-    else if (select == _mouse_buffer.selector())
+    receive_report(&out_buffer_);
+}
+
+std::span<const uint8_t>
+demo_app::session::get_report(report::selector select,
+                              [[maybe_unused]] const std::span<uint8_t>& buffer)
+{
+    if (select == keys_report::selector())
     {
-        send_report(&_mouse_buffer);
+        return {keys_buffer_.data(), sizeof(keys_buffer_)};
     }
-    else if (select == _raw_in_buffer.selector())
+    if (select == mouse_report::selector())
     {
-        send_report(&_raw_in_buffer);
+        return {mouse_buffer_.data(), sizeof(mouse_buffer_)};
     }
-    else
+    if (select == raw_in_report::selector())
     {
-        // not typical scenario
-        send_report({}, select.type());
+        return {raw_in_buffer_.data(), sizeof(raw_in_buffer_)};
     }
+    // not typical scenario
+    return {};
 }
