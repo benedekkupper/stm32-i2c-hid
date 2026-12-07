@@ -1,8 +1,11 @@
 set(CMAKE_SYSTEM_NAME Generic)
 set(CMAKE_SYSTEM_PROCESSOR arm)
 
-set(CMAKE_C_COMPILER_FORCED TRUE)
-set(CMAKE_CXX_COMPILER_FORCED TRUE)
+# The STM32CubeMX generated CMAKE_C_COMPILER_FORCED and CMAKE_CXX_COMPILER_FORCED settings are removed:
+# forcing the compilers skips CMake's compiler detection, which leaves the compilers' known language
+# features empty, so any target_compile_features() call (e.g. magic_enum's, a c2usb dependency)
+# fails with "No known features for CXX compiler". The detection works for bare metal targets,
+# as CMAKE_TRY_COMPILE_TARGET_TYPE is set to STATIC_LIBRARY below (no linking required).
 set(CMAKE_C_COMPILER_ID GNU)
 set(CMAKE_CXX_COMPILER_ID GNU)
 
