@@ -23,20 +23,46 @@ class interrupt_lock
 };
 
 #if __CORTEX_M < 3
+#include <cstdint>
+
+// the ARMv6-M architecture lacks exclusive access instructions,
+// so the compiler emits library calls for atomic read-modify-write operations
+template <typename T>
+static bool atomic_compare_exchange(volatile void* ptr, void* expected, T desired)
+{
+    interrupt_lock lock;
+    T value = *static_cast<volatile T*>(ptr);
+    if (value == *static_cast<T*>(expected))
+    {
+        *static_cast<volatile T*>(ptr) = desired;
+        return true;
+    }
+    *static_cast<T*>(expected) = value;
+    return false;
+}
+
+extern "C" bool __atomic_compare_exchange_1(volatile void* ptr, void* expected, uint8_t desired,
+                                            [[maybe_unused]] bool weak,
+                                            [[maybe_unused]] int success_memorder,
+                                            [[maybe_unused]] int failure_memorder)
+{
+    return atomic_compare_exchange(ptr, expected, desired);
+}
+
+extern "C" bool __atomic_compare_exchange_2(volatile void* ptr, void* expected, uint16_t desired,
+                                            [[maybe_unused]] bool weak,
+                                            [[maybe_unused]] int success_memorder,
+                                            [[maybe_unused]] int failure_memorder)
+{
+    return atomic_compare_exchange(ptr, expected, desired);
+}
+
 extern "C" bool __atomic_compare_exchange_4(volatile void* ptr, void* expected,
                                             unsigned int desired, [[maybe_unused]] bool weak,
                                             [[maybe_unused]] int success_memorder,
                                             [[maybe_unused]] int failure_memorder)
 {
-    interrupt_lock lock;
-    unsigned int value = *(volatile unsigned int*)ptr;
-    if (value == *(unsigned int*)expected)
-    {
-        *(volatile unsigned int*)ptr = desired;
-        return true;
-    }
-    *(unsigned int*)expected = value;
-    return false;
+    return atomic_compare_exchange(ptr, expected, desired);
 }
 
 #endif
