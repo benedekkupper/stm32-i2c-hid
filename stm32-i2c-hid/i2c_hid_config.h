@@ -1,6 +1,4 @@
-#ifndef __I2C_HID_CONFIG_H_
-#define __I2C_HID_CONFIG_H_
+// SPDX-License-Identifier: MPL-2.0
+#pragma once
 
 void create_i2c_hid_device(void);
-
-#endif // __I2C_HID_CONFIG_H_

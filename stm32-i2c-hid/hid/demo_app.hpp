@@ -1,15 +1,9 @@
+// SPDX-License-Identifier: MPL-2.0
 /// @file
 ///
 /// @author Benedek Kupper
 /// @date   2024
-///
-/// @copyright
-///         This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
-///         If a copy of the MPL was not distributed with this file, You can obtain one at
-///         https://mozilla.org/MPL/2.0/.
-///
-#ifndef __HID_DEMO_APP_HPP_
-#define __HID_DEMO_APP_HPP_
+#pragma once
 
 #include "hid/app/keyboard.hpp"
 #include "hid/app/mouse.hpp"
@@ -26,7 +20,8 @@ constexpr inline auto get_info<custom_page>()
     return info(0xFF00, 0x0003, "Custom",
                 [](hid::usage_id_t id) { return id ? "Custom {}" : nullptr; });
 }
-enum class custom_page : uint8_t {
+enum class custom_page : uint8_t
+{
     APPLICATION = 0x0001,
     IN_DATA = 0x0002,
     OUT_DATA = 0x0003,
@@ -71,5 +66,3 @@ class demo_app : public hid::application
 };
 
 } // namespace hid
-
-#endif // __HID_DEMO_APP_HPP_
