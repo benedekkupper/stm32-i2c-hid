@@ -46,8 +46,6 @@ extern "C" void create_i2c_hid_device()
     get_device();
 }
 
-extern "C" __weak void test_i2c_hid_device() {}
-
 void set_led(bool value)
 {
     HAL_GPIO_WritePin(GPIOC, LD3_Pin, (GPIO_PinState)(value));
